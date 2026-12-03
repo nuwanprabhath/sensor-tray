@@ -28,6 +28,7 @@ final class BLECentral: NSObject, CBCentralManagerDelegate {
 
     private(set) var central: CBCentralManager!
     private var wantsScan = false
+    private(set) var scanStarted = Date()
     private var pendingConnects: [UUID: CheckedContinuation<Void, Error>] = [:]
     /// Peripheral objects as handed out by discovery; connecting through these
     /// is more reliable than a fresh `retrievePeripherals` lookup.
@@ -50,9 +51,18 @@ final class BLECentral: NSObject, CBCentralManagerDelegate {
     func startScanning() {
         wantsScan = true
         guard central.state == .poweredOn else { return }
+        scanStarted = Date()
         // Duplicates on: both brands re-advertise every few seconds and each
         // packet carries a fresh reading.
         central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
+    }
+
+    /// Stops and starts the scan: CoreBluetooth can go on delivering some
+    /// devices' advertisements while no longer delivering another's.
+    func restartScan() {
+        guard central.state == .poweredOn else { return }
+        central.stopScan()
+        startScanning()
     }
 
     func stopScanning() {

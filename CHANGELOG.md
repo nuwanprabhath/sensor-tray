@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — 2026-12-03
+
+- **Reconnect** button on a thermometer card that has been quiet for 10 minutes (or has no data yet): restarts the Bluetooth scan, listens for 15 seconds, then fills the gap from the sensor's onboard history.
+- The app now restarts the scan by itself when a thermometer has been silent for 3 minutes, at most once every 5 minutes.
+
 ## 0.5.0 — 2026-10-20
 
 - **Calibration**: correct one thermometer to match another, from periods when the two sat side by side. Open **Sensors → Calibrate sensors…**, pick the sensor to correct and the reference, set when they were together, and how many minutes to skip while the moved sensor settles (30 by default). A live preview shows the number of 10-minute pairs, the fitted temperature and humidity corrections, the difference left after correcting, and a chart of the measured difference against the correction.

@@ -53,6 +53,10 @@ struct SensorCard: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
 
+                if live?.isStale ?? true {
+                    reconnectButton
+                }
+
                 Sparkline(points: points, color: color, context: charts.sparkContext)
                     .frame(height: 32)
                     .padding(.top, 2)
@@ -114,6 +118,18 @@ struct SensorCard: View {
         let scale = pow(10, Double(decimals))
         let rounded = (value * scale).rounded() / scale
         return String(format: "%+.\(decimals)f", rounded == 0 ? 0 : rounded)
+    }
+
+    /// Shown while this sensor is quiet.
+    private var reconnectButton: some View {
+        Button {
+            model.reconnect()
+        } label: {
+            Label(model.isReconnecting ? "Listening…" : "Reconnect", systemImage: "arrow.clockwise")
+        }
+        .controlSize(.small)
+        .disabled(model.isReconnecting || model.isSyncing || model.bluetoothState != .poweredOn)
+        .help("Restart the Bluetooth scan, then fill the gap from the sensor's memory. If it stays quiet, move it closer and close other apps connected to it.")
     }
 
     @ViewBuilder

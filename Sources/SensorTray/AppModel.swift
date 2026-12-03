@@ -40,6 +40,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var bluetoothState: CBManagerState = .unknown
     @Published private(set) var syncStatus: String?
     @Published private(set) var isSyncing = false
+    @Published private(set) var isReconnecting = false
     @Published private(set) var lastSync: Date?
     @Published private(set) var lastSyncError: String?
     /// Bumped whenever stored readings change so charts re-query.
@@ -65,6 +66,7 @@ final class AppModel: ObservableObject {
     private var purifierClients: [UUID: PhilipsClient] = [:]
     private var lastAirMinute: [UUID: Int] = [:]
     private var airTimer: Timer?
+    private var scanTimer: Timer?
     private var lastDiscovery: Date?
 
     static let palette: [Color] = [.orange, .teal, .purple, .pink, .green, .indigo, .yellow, .mint]
@@ -103,6 +105,9 @@ final class AppModel: ObservableObject {
 
         guard autoSync else { return }
         startPurifiers()
+        scanTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scanTick() }
+        }
         syncTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.syncAll() }
         }
@@ -296,6 +301,31 @@ final class AppModel: ObservableObject {
             try csv.write(to: url, atomically: true, encoding: .utf8)
         } catch {
             NSAlert(error: error).runModal()
+        }
+    }
+
+    // MARK: Reconnecting
+
+    /// Restarts the scan when a thermometer has gone quiet.
+    private func scanTick() {
+        // A history download holds a connection; leave the radio alone.
+        guard !isSyncing, bluetoothState == .poweredOn else { return }
+        let heard = sensors.filter { !$0.model.isAirPurifier }.map { nearby[$0.id]?.seenAt }
+        guard ScanWatchdog.shouldRestart(lastHeard: heard, scanStarted: ble.scanStarted, now: Date()) else { return }
+        log.info("a sensor is quiet; restarting the scan")
+        ble.restartScan()
+    }
+
+    /// The Reconnect button: restart the scan, give the sensor time to be
+    /// heard, then fill the gap from its onboard history.
+    func reconnect() {
+        guard !isReconnecting, !isSyncing, bluetoothState == .poweredOn else { return }
+        log.info("reconnect requested")
+        isReconnecting = true
+        ble.restartScan()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            self?.isReconnecting = false
+            self?.syncAll()
         }
     }
 

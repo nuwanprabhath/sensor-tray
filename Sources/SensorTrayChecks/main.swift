@@ -659,6 +659,18 @@ do {
     check(store.latestEvent()?.label == "Migrated", "v5 events table usable after migration")
 }
 
+// MARK: - Scan watchdog
+
+do {
+    let now = Date(timeIntervalSince1970: 100_000)
+    func ago(_ s: TimeInterval) -> Date { now.addingTimeInterval(-s) }
+    check(!ScanWatchdog.shouldRestart(lastHeard: [ago(5), ago(60)], scanStarted: ago(3600), now: now), "all heard recently → leave scan alone")
+    check(ScanWatchdog.shouldRestart(lastHeard: [ago(5), ago(200)], scanStarted: ago(3600), now: now), "one sensor silent → restart")
+    check(ScanWatchdog.shouldRestart(lastHeard: [nil], scanStarted: ago(3600), now: now), "never heard → restart")
+    check(!ScanWatchdog.shouldRestart(lastHeard: [ago(900)], scanStarted: ago(100), now: now), "restarted recently → wait")
+    check(!ScanWatchdog.shouldRestart(lastHeard: [], scanStarted: ago(3600), now: now), "no sensors → nothing to do")
+}
+
 // MARK: - CSV
 
 do {
