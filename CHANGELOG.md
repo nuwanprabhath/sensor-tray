@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 — 2026-12-16
+
+- Fixed: a thermometer could go silent for good while the app ran, and **Reconnect** and the automatic scan restart did nothing. A connect request that outlived its timeout (e.g. when Bluetooth dropped during sleep) could complete later with nobody using it. A connected sensor stops advertising, so it was never heard again until the app was quit.
+- The app now cancels connections nobody is waiting for as they appear, and releases leftover connections to its sensors when Bluetooth comes back, when the scan restarts by itself, and when **Reconnect** is pressed.
+
 ## 0.5.1 — 2026-12-03
 
 - **Reconnect** button on a thermometer card that has been quiet for 10 minutes (or has no data yet): restarts the Bluetooth scan, listens for 15 seconds, then fills the gap from the sensor's onboard history.

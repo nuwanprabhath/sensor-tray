@@ -61,8 +61,22 @@ final class BLECentral: NSObject, CBCentralManagerDelegate {
     /// devices' advertisements while no longer delivering another's.
     func restartScan() {
         guard central.state == .poweredOn else { return }
+        releaseIdleConnections()
         central.stopScan()
         startScanning()
+    }
+
+    /// Drops any connection to a configured sensor that no download is waiting
+    /// on. A sensor that is connected stops advertising, so a leftover one
+    /// (e.g. a connect request that outlived its timeout while Bluetooth was
+    /// off, then completed later) makes it silent until released. Callers make
+    /// sure no history download is running.
+    func releaseIdleConnections() {
+        for p in central.retrievePeripherals(withIdentifiers: Array(knownModels.keys))
+        where p.state != .disconnected && pendingConnects[p.identifier] == nil {
+            log.info("releasing a stale connection to \(p.name ?? p.identifier.uuidString, privacy: .public)")
+            central.cancelPeripheralConnection(p)
+        }
     }
 
     func stopScanning() {
@@ -96,7 +110,10 @@ final class BLECentral: NSObject, CBCentralManagerDelegate {
 
     nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
         MainActor.assumeIsolated {
-            if central.state == .poweredOn, wantsScan { startScanning() }
+            if central.state == .poweredOn {
+                releaseIdleConnections()
+                if wantsScan { startScanning() }
+            }
             onStateChange?(central.state)
         }
     }
@@ -132,7 +149,15 @@ final class BLECentral: NSObject, CBCentralManagerDelegate {
 
     nonisolated func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         let id = peripheral.identifier
-        MainActor.assumeIsolated { pendingConnects.removeValue(forKey: id)?.resume() }
+        MainActor.assumeIsolated {
+            if let pending = pendingConnects.removeValue(forKey: id) {
+                pending.resume()
+            } else {
+                // Nobody is waiting: a request that outlived its timeout.
+                log.info("dropping an unexpected connection")
+                central.cancelPeripheralConnection(peripheral)
+            }
+        }
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
