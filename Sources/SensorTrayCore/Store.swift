@@ -459,6 +459,33 @@ public final class Store: @unchecked Sendable {
         run("DELETE FROM events WHERE id = ?", [id])
     }
 
+    // MARK: Widget feed
+
+    /// The rows behind the iPhone widget message, as one JSON document (see
+    /// `WidgetFeed`): sensors, newest readings, and 24 h / 7 d / 7-day
+    /// min–max series. Bucket indexes count from the oldest slot (0) to now.
+    public func widgetRows() -> String? {
+        query(Self.widgetSQL) { s in text(s, 0) }.first
+    }
+
+    private static let widgetSQL = """
+        WITH c(m) AS (SELECT CAST(strftime('%s','now') AS INTEGER) / 60)
+        SELECT json_object(
+          'now', c.m,
+          'sensors', (SELECT json_group_array(json_object('key', key, 'id', id, 'name', name, 'air', model = 'philipsAir', 'out', is_outdoor, 'color', color))
+            FROM (SELECT * FROM sensors ORDER BY is_main DESC, sort, key)),
+          'last', (SELECT json_group_array(json_array(a.sensor, a.minute, a.t, a.h)) FROM sensors s JOIN samples a ON a.sensor = s.key AND a.minute = (SELECT MAX(minute) FROM samples b WHERE b.sensor = s.key)),
+          'airLast', (SELECT json_group_array(json_array(a.sensor, a.minute, a.pm)) FROM sensors s JOIN air a ON a.sensor = s.key AND a.minute = (SELECT MAX(minute) FROM air b WHERE b.sensor = s.key)),
+          'day', (SELECT json_group_array(json_array(sensor, i, t, h)) FROM (SELECT sensor, 24 - (c.m - minute + 30) / 60 AS i, AVG(t) AS t, AVG(h) AS h FROM samples WHERE minute > c.m - 1470 AND minute <= c.m GROUP BY 1, 2)),
+          'airDay', (SELECT json_group_array(json_array(sensor, i, p)) FROM (SELECT sensor, 24 - (c.m - minute + 30) / 60 AS i, AVG(pm) AS p FROM air WHERE minute > c.m - 1470 AND minute <= c.m GROUP BY 1, 2)),
+          'week', (SELECT json_group_array(json_array(sensor, i, t, h)) FROM (SELECT sensor, 56 - (c.m / 60 - hour + 1) / 3 AS i, SUM(t_sum) * 1.0 / SUM(n) AS t, SUM(h_sum) * 1.0 / SUM(n) AS h FROM hourly WHERE hour >= c.m / 60 - 168 AND hour <= c.m / 60 GROUP BY 1, 2)),
+          'airWeek', (SELECT json_group_array(json_array(sensor, i, p)) FROM (SELECT sensor, 56 - (c.m / 60 - hour + 1) / 3 AS i, SUM(pm_sum) * 1.0 / SUM(n) AS p FROM air_hourly WHERE hour >= c.m / 60 - 168 AND hour <= c.m / 60 GROUP BY 1, 2)),
+          'days', (SELECT json_group_array(json_array(sensor, back, lo, hi)) FROM (
+            SELECT sensor, CAST(julianday(date('now','localtime')) - julianday(date(hour * 3600, 'unixepoch', 'localtime')) AS INTEGER) AS back, MIN(t_min) AS lo, MAX(t_max) AS hi
+            FROM hourly WHERE hour >= c.m / 60 - 192 GROUP BY 1, 2) WHERE back BETWEEN 0 AND 6)
+        ) FROM c
+        """
+
     // MARK: Calibration
 
     public func calibrations() -> [SensorCalibration] {

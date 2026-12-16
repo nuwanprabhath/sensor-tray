@@ -96,15 +96,15 @@ struct SensorsView: View {
             }
             .font(.caption)
 
+            WidgetSection(widget: model.widget)
+
             HStack {
                 Toggle("Launch at login", isOn: $launchAtLogin.value)
                     .onChange(of: launchAtLogin.value) { _, enabled in
                         launchAtLogin.value = LoginItem.set(enabled)
                     }
                 Spacer()
-                Text("Readings are stored on this Mac only.")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                StorageNote(widget: model.widget)
             }
         }
         .padding(20)

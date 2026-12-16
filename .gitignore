@@ -16,3 +16,6 @@ AppIcon.iconset/
 
 # macOS
 .DS_Store
+
+# Local widget script (holds a private ntfy address)
+sensor-tray-widget.sh

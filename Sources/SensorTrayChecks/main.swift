@@ -671,6 +671,65 @@ do {
     check(!ScanWatchdog.shouldRestart(lastHeard: [], scanStarted: ago(3600), now: now), "no sensors → nothing to do")
 }
 
+// MARK: - iPhone widget feed
+
+do {
+    check(WidgetFeed.isValidTopic(WidgetFeed.randomTopic()), "random address is valid")
+    check(WidgetFeed.randomTopic() != WidgetFeed.randomTopic(), "random addresses differ")
+    check(!WidgetFeed.isValidTopic("short") && !WidgetFeed.isValidTopic("has/slash/in-it-and-long-enough") && !WidgetFeed.isValidTopic("spaces are not allowed here ok"),
+          "weak or unsafe addresses are refused")
+
+    let path = NSTemporaryDirectory() + "sensortray-widget-\(UUID().uuidString).sqlite"
+    defer { removeDatabase(path) }
+    let store = try Store(path: path)
+    let a = UUID(), b = UUID(), air = UUID()
+    store.save(SensorConfig(id: a, name: "Living room", model: .h5075, isMain: true, sort: 0))
+    store.save(SensorConfig(id: b, name: "Garden \"🌳\" with a long name that gets cut", model: .tp357, isMain: false, sort: 1))
+    store.setColor(id: b, hex: "#FF8800")
+    store.save(SensorConfig(id: air, name: "Purifier", model: .philipsAir, isMain: false, sort: 2))
+    store.setOutdoor(id: b)
+    let now = Int.nowMinute()
+    for i in 0..<180 {
+        store.insertLive(a, minute: now - i, reading: Reading(tempC: 21.25, humidity: 50, battery: nil))
+        store.insertLive(b, minute: now - i, reading: Reading(tempC: -0.1, humidity: 80, battery: nil))
+    }
+    store.insertAir(air, minute: now, pm25: 7, allergenIndex: 2)
+
+    func decode(_ text: String?) -> [String: Any] {
+        (text.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any]) ?? [:]
+    }
+    let plain = WidgetFeed.message(store: store, fits: [:])
+    let doc = decode(plain)
+    let entries = (doc["s"] as? [[String: Any]]) ?? []
+    check(doc["v"] as? Int == 1 && doc["at"] as? Int == now, "message has version and time")
+    check(entries.map { $0["k"] as? String } == ["in", "out", "air"], "kinds in order \(entries.map { $0["k"] ?? "?" })")
+    check(entries.first?["t"] as? Int == 213 && entries.first?["h"] as? Int == 50, "21.25 °C is stored as 21.3 → 213")
+    check(entries.dropFirst().first?["t"] as? Int == -1, "below zero keeps its sign (−0.1 °C → −1)")
+    check((entries.dropFirst().first?["n"] as? String)?.unicodeScalars.count == 24, "names cut at 24 characters")
+    check(entries.dropFirst().first?["c"] as? String == "#FF8800", "colour passes through")
+    check(entries.last?["p"] as? Int == 7, "air purifier PM2.5")
+    check((entries.first?["d"] as? [Any])?.count == 25 && (entries.first?["w"] as? [Any])?.count == 57, "series have 25 and 57 slots")
+    check(entries.first?["y"] != nil && entries.dropFirst().first?["y"] == nil, "7-day range only on the first sensor")
+    check((plain?.utf8.count ?? 0) <= WidgetFeed.maxBytes && plain?.contains("\": ") == false && plain?.contains(", ") == false, "compact and within the limit")
+
+    let fit = CalibrationFit(temperature: LinearCorrection(offset: -1.5), humidity: LinearCorrection(offset: 4), pairs: 10,
+                             temperatureError: 0.1, humidityError: 0.5)
+    let corrected = decode(WidgetFeed.message(store: store, fits: [a: fit]))
+    let first = (corrected["s"] as? [[String: Any]])?.first
+    check(first?["t"] as? Int == 198 && first?["h"] as? Int == 54, "calibration applied (21.25 − 1.5 → 19.8, 50 + 4)")
+
+    // Too many sensors: shrinks to fit, never exceeds ntfy's limit.
+    for n in 0..<40 {
+        let id = UUID()
+        store.save(SensorConfig(id: id, name: "Room \(n)", model: .h5075, isMain: false, sort: 10 + n))
+        for i in 0..<120 { store.insertLive(id, minute: now - i * 12, reading: Reading(tempC: 18 + Double(i % 9), humidity: 40 + Double(i % 30), battery: nil)) }
+    }
+    let big = WidgetFeed.message(store: store, fits: [:])
+    check((big?.utf8.count ?? 99_999) <= WidgetFeed.maxBytes, "many sensors still fit in \(WidgetFeed.maxBytes) bytes (\(big?.utf8.count ?? 0))")
+    check(((decode(big)["s"] as? [[String: Any]])?.count ?? 0) >= 3, "…and keeps the first sensors")
+    check(WidgetFeed.message(rows: "not json", fits: [:]) == nil, "bad rows give no message")
+}
+
 // MARK: - CSV
 
 do {

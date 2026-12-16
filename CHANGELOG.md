@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 — 2026-12-17
+
+- **iPhone widget feed**: Sensor Tray can send the latest readings to an iPhone widget through ntfy.sh, every 15 minutes while the Mac is awake and once when switched on. It replaces the separate `sensor-tray-widget.sh` script (and its launchd job): it is built in, uses the same calibration as the popover, and reads the database directly, with no `sqlite3`, `osascript` or `curl`. The message format is unchanged, byte for byte.
+- Off by default. **Sensors → iPhone widget** has the switch, the ntfy address (hidden, with **Copy** and **New**) and the last send's status. The address needs at least 20 letters, digits, `-` or `_`. It lives in this Mac's preferences, is never logged, and is not in the source.
+- `--widget-message` prints the message that would be sent, and sends nothing.
+
 ## 0.5.2 — 2026-12-16
 
 - Fixed: a thermometer could go silent for good while the app ran, and **Reconnect** and the automatic scan restart did nothing. A connect request that outlived its timeout (e.g. when Bluetooth dropped during sleep) could complete later with nobody using it. A connected sensor stops advertising, so it was never heard again until the app was quit.

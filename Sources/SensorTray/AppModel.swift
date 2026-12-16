@@ -58,6 +58,7 @@ final class AppModel: ObservableObject {
     /// Chart queries run on their own read-only connection, off the main thread.
     let charts: ChartModel
     private let ble = BLECentral()
+    let widget = WidgetSender()
     private lazy var downloader = HistoryDownloader(ble: ble)
     private var lastStoredMinute: [UUID: Int] = [:]
     private var syncTimer: Timer?
@@ -104,6 +105,8 @@ final class AppModel: ObservableObject {
         ble.startScanning()
 
         guard autoSync else { return }
+        widget.provider = { [weak self] in self?.widgetMessage() }
+        widget.start()
         startPurifiers()
         scanTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.scanTick() }
@@ -302,6 +305,15 @@ final class AppModel: ObservableObject {
         } catch {
             NSAlert(error: error).runModal()
         }
+    }
+
+    // MARK: iPhone widget
+
+    /// The widget message with the calibrations that are on screen applied.
+    func widgetMessage() -> String? {
+        var fits: [UUID: CalibrationFit] = [:]
+        for id in calibrations.keys { fits[id] = correction(for: id) }
+        return WidgetFeed.message(store: store, fits: fits)
     }
 
     // MARK: Reconnecting
