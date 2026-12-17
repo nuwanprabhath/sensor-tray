@@ -65,7 +65,7 @@ The window reports how much of a difference is left after correcting (RMS). For 
 
 ## iPhone widget
 
-An optional feed for an iPhone widget that shows your rooms. Turn on **iPhone widget** in the Sensors window and give it an address (paste the one your widget uses, or press **New** and give the new one to the widget). While the Mac is awake, Sensor Tray posts the latest readings every 15 minutes, with calibration applied, to that address on [ntfy.sh](https://ntfy.sh), a free public relay.
+An optional feed for an iPhone widget that shows your rooms. Turn on **iPhone widget** in the Sensors window and give it an address (paste the one your widget uses, or press **New** and give the new one to the widget). While the Mac is awake, Sensor Tray posts the latest readings every 5 minutes by default (choose 30 seconds, 1, 5 or 15 minutes with **Send every**), with calibration applied, to that address on [ntfy.sh](https://ntfy.sh), a free public relay.
 
 It is off by default. There is no login: anyone who knows the address can read the messages, so keep it private and long. A message holds sensor names, colours, temperature, humidity and PM2.5, at most 4,000 bytes, and ntfy.sh drops it after about 12 hours. The address is kept in this Mac's preferences only. `SensorTray --widget-message` prints what would be sent, and sends nothing.
 

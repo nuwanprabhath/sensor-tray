@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 — 2026-12-17
+
+- The iPhone widget feed now sends every 5 minutes by default instead of every 15, so the widget lags the Mac less. **Sensors → iPhone widget → Send every** offers 30 seconds, 1, 5 or 15 minutes. The widget only shows the last message it was sent, so refreshing it on the phone can't fetch anything newer than that.
+
 ## 0.6.0 — 2026-12-17
 
 - **iPhone widget feed**: Sensor Tray can send the latest readings to an iPhone widget through ntfy.sh, every 15 minutes while the Mac is awake and once when switched on. It replaces the separate `sensor-tray-widget.sh` script (and its launchd job): it is built in, uses the same calibration as the popover, and reads the database directly, with no `sqlite3`, `osascript` or `curl`. The message format is unchanged, byte for byte.

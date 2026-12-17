@@ -3,7 +3,8 @@ import Foundation
 import SensorTrayCore
 
 /// Sends the latest readings to the iPhone widget through ntfy.sh, a public
-/// relay: every 15 minutes while the Mac is awake, and once when switched on.
+/// relay: at a chosen interval (30 s to 15 min, 5 min by default) while the Mac
+/// is awake, and once when switched on.
 /// Off by default. The address is the only secret (anyone who knows it can
 /// read the messages), so it lives in this Mac's preferences, is never
 /// logged, and isn't part of the source.
@@ -15,11 +16,15 @@ final class WidgetSender: ObservableObject {
 
     static let enabledKey = "widgetEnabled"
     static let topicKey = "widgetTopic"
-    static let interval: TimeInterval = 15 * 60
+    static let intervalKey = "widgetInterval"
+    /// Seconds between sends, as offered in the Sensors window.
+    static let intervals: [TimeInterval] = [30, 60, 5 * 60, 15 * 60]
+    static let defaultInterval: TimeInterval = 5 * 60
 
     @Published private(set) var enabled: Bool
     @Published private(set) var topic: String
     @Published private(set) var status: Status = .idle
+    @Published private(set) var interval: TimeInterval
 
     /// Builds the message; nil when there are no readings yet.
     var provider: () -> String? = { nil }
@@ -31,6 +36,8 @@ final class WidgetSender: ObservableObject {
         let defaults = UserDefaults.standard
         let saved = defaults.string(forKey: Self.topicKey) ?? ""
         topic = saved
+        let stored = defaults.double(forKey: Self.intervalKey)
+        interval = Self.intervals.contains(stored) ? stored : Self.defaultInterval
         enabled = defaults.bool(forKey: Self.enabledKey) && WidgetFeed.isValidTopic(saved)
     }
 
@@ -54,6 +61,13 @@ final class WidgetSender: ObservableObject {
         if on { send() }
     }
 
+    func setInterval(_ value: TimeInterval) {
+        guard Self.intervals.contains(value), value != interval else { return }
+        interval = value
+        UserDefaults.standard.set(value, forKey: Self.intervalKey)
+        schedule()
+    }
+
     func setTopic(_ value: String) {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed != topic else { return }
@@ -71,7 +85,7 @@ final class WidgetSender: ObservableObject {
         timer?.invalidate()
         timer = nil
         guard enabled else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: Self.interval, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.send() }
         }
     }

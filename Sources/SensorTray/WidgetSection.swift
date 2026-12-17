@@ -14,6 +14,16 @@ struct WidgetSection: View {
                 Spacer()
             }
             HStack(spacing: 6) {
+                Text("Send every").font(.caption)
+                Picker("Send every", selection: Binding(get: { widget.interval }, set: { widget.setInterval($0) })) {
+                    ForEach(WidgetSender.intervals, id: \.self) { Text(Self.every($0)).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Spacer()
+            }
+            .controlSize(.small)
+            HStack(spacing: 6) {
                 SecureField("ntfy address", text: Binding(get: { widget.topic }, set: { widget.setTopic($0) }))
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11, design: .monospaced))
@@ -33,9 +43,13 @@ struct WidgetSection: View {
         }
     }
 
+    private static func every(_ interval: TimeInterval) -> String {
+        interval < 60 ? "\(Int(interval)) seconds" : interval == 60 ? "minute" : "\(Int(interval / 60)) minutes"
+    }
+
     private var caption: String {
         widget.hasValidTopic
-            ? "Sends sensor names, colours, temperature, humidity and PM2.5 every 15 minutes while this Mac is awake, through ntfy.sh, a public relay with no login. Anyone who knows the address can read them, so keep it private."
+            ? "Sends sensor names, colours, temperature, humidity and PM2.5 every \(Self.every(widget.interval)) while this Mac is awake, through ntfy.sh, a public relay with no login. Anyone who knows the address can read them, so keep it private."
             : "Paste the address your widget uses, or make a new one (then give it to the widget). At least 20 letters, digits, - or _."
     }
 
