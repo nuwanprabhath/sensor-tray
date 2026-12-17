@@ -675,6 +675,14 @@ do {
 
 do {
     check(WidgetFeed.isValidTopic(WidgetFeed.randomTopic()), "random address is valid")
+    check(WidgetFeed.requestTopic(for: "abc") == "abc-r", "refresh requests go to the address plus -r")
+    check(WidgetFeed.isValidTopic(String(repeating: "a", count: 62)) && !WidgetFeed.isValidTopic(String(repeating: "a", count: 63)),
+          "address leaves room for -r within ntfy's 64 characters")
+    let req = WidgetFeed.refreshRequest(fromStreamLine: #"{"id":"x1","time":1700000000,"event":"message","topic":"t","message":"refresh"}"#)
+    check(req?.id == "x1" && req?.time == 1700000000, "a message line is a refresh request")
+    check(WidgetFeed.refreshRequest(fromStreamLine: #"{"id":"x2","time":1700000000,"event":"keepalive"}"#) == nil
+          && WidgetFeed.refreshRequest(fromStreamLine: #"{"id":"x3","time":1,"event":"open"}"#) == nil
+          && WidgetFeed.refreshRequest(fromStreamLine: "not json") == nil, "open, keepalive and bad lines are ignored")
     check(WidgetFeed.randomTopic() != WidgetFeed.randomTopic(), "random addresses differ")
     check(!WidgetFeed.isValidTopic("short") && !WidgetFeed.isValidTopic("has/slash/in-it-and-long-enough") && !WidgetFeed.isValidTopic("spaces are not allowed here ok"),
           "weak or unsafe addresses are refused")

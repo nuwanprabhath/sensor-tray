@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2 — 2026-12-17
+
+- **Refresh on the widget now fetches a current reading.** The widget posts a request to `<address>-r` when you tap refresh, and Sensor Tray, which listens there while the feed is on, answers with a fresh message within a few seconds. Requests older than 15 seconds are ignored, and answers are at least 5 seconds apart.
+- The default send interval is now 10 minutes, and **Send every** also offers 10 minutes. ntfy.sh allows 250 messages a day per network address, so 5 minutes (288 a day) and shorter intervals would reach it; the Sensors window says so, and a send blocked by the limit shows a plain message and resumes by itself.
+- The ntfy address can be at most 62 characters, to leave room for `-r`.
+
 ## 0.6.1 — 2026-12-17
 
 - The iPhone widget feed now sends every 5 minutes by default instead of every 15, so the widget lags the Mac less. **Sensors → iPhone widget → Send every** offers 30 seconds, 1, 5 or 15 minutes. The widget only shows the last message it was sent, so refreshing it on the phone can't fetch anything newer than that.

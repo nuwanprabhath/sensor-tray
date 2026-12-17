@@ -22,8 +22,24 @@ public enum WidgetFeed {
     /// The ntfy address is the only secret: anyone who knows it can read the
     /// readings. Require enough length and a safe alphabet for a URL path.
     public static func isValidTopic(_ topic: String) -> Bool {
-        topic.count >= 20 && topic.count <= 64
+        topic.count >= 20 && topic.count <= 62
             && topic.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
+    }
+
+    /// The topic the widget posts to when its refresh button is tapped: the
+    /// feed's address with `-r` appended (the limit above leaves room for it).
+    public static func requestTopic(for topic: String) -> String { topic + "-r" }
+
+    /// A refresh request read from one line of ntfy's JSON stream: its id and
+    /// time (unix seconds). Nil for anything else (open and keepalive events,
+    /// malformed lines).
+    public static func refreshRequest(fromStreamLine line: String) -> (id: String, time: Int)? {
+        guard let data = line.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              object["event"] as? String == "message",
+              let id = object["id"] as? String,
+              let time = object["time"] as? Int else { return nil }
+        return (id, time)
     }
 
     public static func randomTopic() -> String {

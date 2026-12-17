@@ -3,7 +3,7 @@ import Foundation
 import SensorTrayCore
 
 /// Sends the latest readings to the iPhone widget through ntfy.sh, a public
-/// relay: at a chosen interval (30 s to 15 min, 5 min by default) while the Mac
+/// relay: at a chosen interval (30 s to 15 min, 10 min by default) while the Mac
 /// is awake, and once when switched on.
 /// Off by default. The address is the only secret (anyone who knows it can
 /// read the messages), so it lives in this Mac's preferences, is never
@@ -18,8 +18,8 @@ final class WidgetSender: ObservableObject {
     static let topicKey = "widgetTopic"
     static let intervalKey = "widgetInterval"
     /// Seconds between sends, as offered in the Sensors window.
-    static let intervals: [TimeInterval] = [30, 60, 5 * 60, 15 * 60]
-    static let defaultInterval: TimeInterval = 5 * 60
+    static let intervals: [TimeInterval] = [30, 60, 5 * 60, 10 * 60, 15 * 60]
+    static let defaultInterval: TimeInterval = 10 * 60
 
     @Published private(set) var enabled: Bool
     @Published private(set) var topic: String
@@ -31,6 +31,9 @@ final class WidgetSender: ObservableObject {
 
     private var timer: Timer?
     private var inFlight = false
+    private var listener: Task<Void, Never>?
+    private var handledRequests: [String] = []
+    private var lastRequestAnswer = Date.distantPast
 
     init() {
         let defaults = UserDefaults.standard
@@ -84,10 +87,51 @@ final class WidgetSender: ObservableObject {
     private func schedule() {
         timer?.invalidate()
         timer = nil
+        listener?.cancel()
+        listener = nil
         guard enabled else { return }
+        listenForRefreshRequests()
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.send() }
         }
+    }
+
+    /// The widget's refresh button posts to `<address>-r`. Watch that topic and
+    /// answer with a fresh message at once, so a tap shows the current reading.
+    /// Requests older than 15 seconds (ntfy replays recent ones on reconnect)
+    /// and ones within 5 seconds of the last answer are ignored.
+    private func listenForRefreshRequests() {
+        let requestTopic = WidgetFeed.requestTopic(for: topic)
+        listener = Task { @MainActor [weak self] in
+            var delay: UInt64 = 5
+            while !Task.isCancelled {
+                guard let url = URL(string: "https://ntfy.sh/\(requestTopic)/json?since=15s") else { return }
+                var request = URLRequest(url: url, timeoutInterval: 90)   // ntfy sends keepalives every 45 s
+                request.setValue("no", forHTTPHeaderField: "Firebase")
+                do {
+                    let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                    guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+                    delay = 5
+                    for try await line in bytes.lines {
+                        self?.handle(line)
+                    }
+                } catch {
+                    if Task.isCancelled { return }
+                }
+                try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
+                delay = min(delay * 2, 60)
+            }
+        }
+    }
+
+    private func handle(_ line: String) {
+        guard let request = WidgetFeed.refreshRequest(fromStreamLine: line),
+              !handledRequests.contains(request.id),
+              Date().timeIntervalSince1970 - Double(request.time) <= 15 else { return }
+        handledRequests = Array((handledRequests + [request.id]).suffix(20))
+        guard Date().timeIntervalSince(lastRequestAnswer) >= 5 else { return }
+        lastRequestAnswer = Date()
+        send()
     }
 
     func send() {
@@ -110,7 +154,8 @@ final class WidgetSender: ObservableObject {
             do {
                 let (_, response) = try await URLSession.shared.data(for: request)
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-                status = (200..<300).contains(code) ? .sent(Date()) : .failed("ntfy.sh answered \(code)")
+                status = (200..<300).contains(code) ? .sent(Date())
+                    : .failed(code == 429 ? "ntfy.sh's daily limit is reached; it resets by itself" : "ntfy.sh answered \(code)")
             } catch {
                 status = .failed(error.localizedDescription)
             }

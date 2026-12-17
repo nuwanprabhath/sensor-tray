@@ -43,13 +43,20 @@ struct WidgetSection: View {
         }
     }
 
+    /// ntfy.sh allows 250 messages a day per network address.
+    private var limitNote: String {
+        86_400 / widget.interval > 250
+            ? " At this rate ntfy.sh's limit of 250 messages a day is reached, and sending pauses until it resets."
+            : ""
+    }
+
     private static func every(_ interval: TimeInterval) -> String {
         interval < 60 ? "\(Int(interval)) seconds" : interval == 60 ? "minute" : "\(Int(interval / 60)) minutes"
     }
 
     private var caption: String {
         widget.hasValidTopic
-            ? "Sends sensor names, colours, temperature, humidity and PM2.5 every \(Self.every(widget.interval)) while this Mac is awake, through ntfy.sh, a public relay with no login. Anyone who knows the address can read them, so keep it private."
+            ? "Sends sensor names, colours, temperature, humidity and PM2.5 every \(Self.every(widget.interval)) while this Mac is awake, and when you tap refresh on the widget, through ntfy.sh, a public relay with no login. Anyone who knows the address can read them, so keep it private." + limitNote
             : "Paste the address your widget uses, or make a new one (then give it to the widget). At least 20 letters, digits, - or _."
     }
 
