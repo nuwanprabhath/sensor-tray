@@ -30,6 +30,8 @@ final class BLECentral: NSObject, CBCentralManagerDelegate {
     private var wantsScan = false
     private(set) var scanStarted = Date()
     private var pendingConnects: [UUID: CheckedContinuation<Void, Error>] = [:]
+    /// Tells a connect's timeout apart from that of an earlier attempt.
+    private var connectAttempts: [UUID: Int] = [:]
     /// Peripheral objects as handed out by discovery; connecting through these
     /// is more reliable than a fresh `retrievePeripherals` lookup.
     private var discovered: [UUID: CBPeripheral] = [:]
@@ -79,6 +81,17 @@ final class BLECentral: NSObject, CBCentralManagerDelegate {
         }
     }
 
+    /// Configured sensors macOS has a connection to. They don't advertise while
+    /// connected, and `CBPeripheral.state` still says "disconnected" when the
+    /// link isn't this manager's, so only this list shows them. Connecting
+    /// joins the link, which makes the sensor readable.
+    func heldBySystem() -> Set<UUID> {
+        guard central.state == .poweredOn else { return [] }
+        let services = [GoveeProtocol.serviceUUID, ThermoProProtocol.serviceUUID].map { CBUUID(string: $0) }
+        return Set(central.retrieveConnectedPeripherals(withServices: services).map(\.identifier))
+            .intersection(knownModels.keys)
+    }
+
     func stopScanning() {
         wantsScan = false
         central.stopScan()
@@ -93,9 +106,12 @@ final class BLECentral: NSObject, CBCentralManagerDelegate {
         let id = peripheral.identifier
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             pendingConnects[id] = continuation
+            let attempt = (connectAttempts[id] ?? 0) + 1
+            connectAttempts[id] = attempt
             central.connect(peripheral)
             DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in
-                guard let self, let pending = self.pendingConnects.removeValue(forKey: id) else { return }
+                guard let self, self.connectAttempts[id] == attempt,
+                      let pending = self.pendingConnects.removeValue(forKey: id) else { return }
                 self.central.cancelPeripheralConnection(peripheral)
                 pending.resume(throwing: ConnectError.timedOut)
             }

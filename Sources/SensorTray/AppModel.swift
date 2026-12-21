@@ -62,6 +62,8 @@ final class AppModel: ObservableObject {
     private lazy var downloader = HistoryDownloader(ble: ble)
     private var lastStoredMinute: [UUID: Int] = [:]
     private var syncTimer: Timer?
+    /// Quiet sensors asked for while a sync was running; synced right after it.
+    private var pendingDirect: Set<UUID> = []
     private var retryWork: DispatchWorkItem?
     private var advertCounts: [UUID: Int] = [:]
     private var purifierClients: [UUID: PhilipsClient] = [:]
@@ -318,26 +320,43 @@ final class AppModel: ObservableObject {
 
     // MARK: Reconnecting
 
-    /// Restarts the scan when a thermometer has gone quiet.
+    private var thermometerIDs: [UUID] {
+        sensors.filter { !$0.model.isAirPurifier }.map(\.id)
+    }
+
+    private var lastHeard: [UUID: Date] { nearby.mapValues(\.seenAt) }
+
+    /// Restarts the scan when a thermometer has gone quiet, and reads one that
+    /// macOS is holding a connection to (it can't be heard while connected).
     private func scanTick() {
         // A history download holds a connection; leave the radio alone.
         guard !isSyncing, bluetoothState == .poweredOn else { return }
-        let heard = sensors.filter { !$0.model.isAirPurifier }.map { nearby[$0.id]?.seenAt }
-        guard ScanWatchdog.shouldRestart(lastHeard: heard, scanStarted: ble.scanStarted, now: Date()) else { return }
+        let ids = thermometerIDs, heard = lastHeard, started = ble.scanStarted
+        guard ScanWatchdog.shouldRestart(lastHeard: ids.map { heard[$0] }, scanStarted: started, now: Date()) else { return }
+        let quiet = ScanWatchdog.quiet(ids, lastHeard: heard, since: started, now: Date())
         log.info("a sensor is quiet; restarting the scan")
         ble.restartScan()
+        let held = ble.heldBySystem().intersection(quiet)
+        if !held.isEmpty {
+            log.notice("\(held.count, privacy: .public) quiet sensor(s) still connected to this Mac; reading them directly")
+            syncAll(direct: held)
+        }
     }
 
-    /// The Reconnect button: restart the scan, give the sensor time to be
-    /// heard, then fill the gap from its onboard history.
+    /// The Reconnect button: restart the scan, give the sensors time to be
+    /// heard, then connect to each one that wasn't and read it directly. The
+    /// rest get any gap filled from their onboard history.
     func reconnect() {
         guard !isReconnecting, !isSyncing, bluetoothState == .poweredOn else { return }
-        log.info("reconnect requested")
+        log.notice("reconnect requested")
         isReconnecting = true
+        let started = Date()
         ble.restartScan()
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
-            self?.isReconnecting = false
-            self?.syncAll()
+            guard let self else { return }
+            self.isReconnecting = false
+            let unheard = ScanWatchdog.unheard(self.thermometerIDs, lastHeard: self.lastHeard, since: started)
+            self.syncAll(direct: Set(unheard))
         }
     }
 
@@ -345,7 +364,9 @@ final class AppModel: ObservableObject {
 
     /// For each sensor in turn, download whatever stretch of its onboard
     /// history the store is missing. Never runs two at once.
-    func syncAll() {
+    /// Sensors in `direct` are connected to even though they aren't advertising.
+    func syncAll(direct: Set<UUID> = []) {
+        if isSyncing { pendingDirect.formUnion(direct) }
         guard !isSyncing, bluetoothState == .poweredOn, !sensors.isEmpty else {
             log.info("sync skipped: syncing=\(self.isSyncing, privacy: .public) bt=\(self.bluetoothState.rawValue, privacy: .public)")
             return
@@ -357,8 +378,12 @@ final class AppModel: ObservableObject {
             var errors: [String] = []
             for sensor in sensors where !sensor.model.isAirPurifier {
                 let now = Int.nowMinute()
-                guard let gapStart = store.oldestGapStart(sensor.id, now: now, windowMinutes: sensor.model.historyRetentionMinutes, minGap: 5) else { continue }
-                guard let seen = nearby[sensor.id], Date().timeIntervalSince(seen.seenAt) < 120 else {
+                let connectAnyway = direct.contains(sensor.id) || ble.heldBySystem().contains(sensor.id)
+                let gap = store.oldestGapStart(sensor.id, now: now, windowMinutes: sensor.model.historyRetentionMinutes, minGap: 5)
+                // A quiet sensor is read even with no gap yet, for a current value.
+                guard let gapStart = gap ?? (connectAnyway ? now - 4 : nil) else { continue }
+                let heard = nearby[sensor.id].map { Date().timeIntervalSince($0.seenAt) < 120 } ?? false
+                guard heard || connectAnyway else {
                     log.info("sync \(sensor.name, privacy: .public): not seen recently")
                     errors.append("\(sensor.name): out of range")
                     continue
@@ -370,6 +395,7 @@ final class AppModel: ObservableObject {
                         log.debug("\(sensor.name, privacy: .public): \(message, privacy: .public)")
                     }
                     store.insertBackfill(sensor.id, points: points)
+                    show(newestOf: points, for: sensor.id)
                     if let newest = points.map(\.minute).max() {
                         store.setSyncedThrough(sensor.id, minute: newest)
                     }
@@ -389,7 +415,20 @@ final class AppModel: ObservableObject {
                 lastSyncError = errors.joined(separator: "\n")
                 scheduleRetry()
             }
+            if !pendingDirect.isEmpty {
+                let next = pendingDirect
+                pendingDirect = []
+                syncAll(direct: next)
+            }
         }
+    }
+
+    /// Puts downloaded history on the card when it's newer than the last advert.
+    private func show(newestOf points: [HistoryPoint], for id: UUID) {
+        guard let point = points.max(by: { $0.minute < $1.minute }),
+              point.date > (latest[id]?.at ?? .distantPast) else { return }
+        latest[id] = LiveReading(reading: Reading(tempC: point.tempC, humidity: point.humidity,
+                                                  battery: latest[id]?.reading.battery), at: point.date)
     }
 
     // MARK: Air purifiers

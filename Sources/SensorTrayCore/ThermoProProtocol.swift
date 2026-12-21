@@ -7,6 +7,7 @@ import Foundation
 /// github.com/Bluetooth-Devices/thermopro-ble (adverts), github.com/alexpacini/tpy357
 /// (TP357 history) and github.com/pasky/tp357 (TP357S history).
 public enum ThermoProProtocol {
+    public static let serviceUUID = "00010203-0405-0607-0809-0A0B0C0D1910"
     public static let notifyCharUUID = "00010203-0405-0607-0809-0A0B0C0D2B10"
     public static let writeCharUUID = "00010203-0405-0607-0809-0A0B0C0D2B11"
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3 — 2026-12-21
+
+- **Fixed: Reconnect did nothing for a sensor macOS was still connected to.** A thermometer stops advertising while connected, and the leftover connection wasn't visible to the check added in 0.5.2, so the app only rescanned and reported the sensor as out of range. **Reconnect** now connects to every thermometer it can't hear and reads it directly.
+- The app also does this by itself: a quiet thermometer that macOS is connected to is read over that connection every 5 minutes or so, without pressing anything.
+
 ## 0.6.2 — 2026-12-17
 
 - **Refresh on the widget now fetches a current reading.** The widget posts a request to `<address>-r` when you tap refresh, and Sensor Tray, which listens there while the feed is on, answers with a fresh message within a few seconds. Requests older than 15 seconds are ignored, and answers are at least 5 seconds apart.

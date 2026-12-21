@@ -669,6 +669,11 @@ do {
     check(ScanWatchdog.shouldRestart(lastHeard: [nil], scanStarted: ago(3600), now: now), "never heard → restart")
     check(!ScanWatchdog.shouldRestart(lastHeard: [ago(900)], scanStarted: ago(100), now: now), "restarted recently → wait")
     check(!ScanWatchdog.shouldRestart(lastHeard: [], scanStarted: ago(3600), now: now), "no sensors → nothing to do")
+    let a = UUID(), b = UUID(), c = UUID()
+    let heard = [a: ago(5), b: ago(200)]
+    check(ScanWatchdog.quiet([a, b, c], lastHeard: heard, since: ago(3600), now: now) == [b, c], "silent and never-heard sensors are quiet")
+    check(ScanWatchdog.quiet([a, b, c], lastHeard: heard, since: ago(60), now: now) == [b], "never heard isn't quiet until the scan has had time")
+    check(ScanWatchdog.unheard([a, b, c], lastHeard: heard, since: ago(15)) == [b, c], "Reconnect targets everything not heard since it began")
 }
 
 // MARK: - iPhone widget feed
