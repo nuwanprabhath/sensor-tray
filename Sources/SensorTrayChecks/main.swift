@@ -833,6 +833,20 @@ do {
     check(page.contains("Kid&#39;s &lt;room&gt;") && !page.contains("<room>"), "names are escaped")
     check(!page.contains("red;}"), "only a #rrggbb colour is used")
     check(!page.contains("<script"), "widget page needs no script")
+    check(!page.contains("<svg"), "no trend line without stored readings")
+    let trendID = UUID()
+    store.save(SensorConfig(id: trendID, name: "Trend", model: .h5075, isMain: true, sort: 0))
+    for m in [600, 590, 580, 20, 10] {
+        store.insertLive(trendID, minute: 29_000_000 - m, reading: Reading(tempC: 20 + Double(m % 7), humidity: 50, battery: nil))
+    }
+    let trendData = WebData(store: store, cards: [WebCard(id: trendID.uuidString, name: "Trend", color: "#123456", kind: "climate")],
+                            fits: [:], now: 29_000_000, utcOffset: 0, icon: { _ in nil })
+    let trend = String(decoding: WebSite.respond(WebRequest.parse(Data("GET /widget HTTP/1.1\r\nHost: localhost\r\n\r\n".utf8))!,
+                                                 data: { trendData }).body, as: UTF8.self)
+    check(trend.contains("<svg") && trend.contains("stroke=\"#123456\""), "widget tile has a trend line in the sensor's colour")
+    check(trend.components(separatedBy: "d=\"").last?.components(separatedBy: "\"").first?.filter { $0 == "M" }.count == 2,
+          "the trend line breaks over a gap")
+    check(!trend.contains("style="), "no inline styles, which the page's policy would block")
     check(page.contains("class=\"tile stale\"") && page.contains("Last 06:15"), "a stale reading is marked with its local time")
     check(page.contains("As of 07:20"), "page says when it was made, in local time")
 }

@@ -93,6 +93,7 @@ enum WebAssets {
     .value { font-size:38px; font-weight:500; line-height:1.15; font-variant-numeric:tabular-nums; }
     .detail, p { color:var(--dim); font-size:13px; }
     .stale .value { opacity:.45; }
+    svg { display:block; width:100%; height:36px; margin-top:6px; }
     p { text-align:center; margin-top:8px; }
     """#
 

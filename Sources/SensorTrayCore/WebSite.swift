@@ -190,7 +190,7 @@ public enum WebSite {
             let local = ((minute + data.utcOffset) % 1440 + 1440) % 1440
             return String(format: "%02d:%02d", local / 60, local % 60)
         }
-        let tiles = data.cards.enumerated().map { index, card -> String in
+        let tiles = now(data).sensors.enumerated().map { index, card -> String in
             let value: String, detail: String
             if card.kind == "air" {
                 value = card.pm25.map(String.init) ?? "--"
@@ -202,7 +202,7 @@ public enum WebSite {
             let last = card.stale ? card.at.map { " · Last " + clock($0 / 60) } ?? " · No signal" : ""
             return """
                 <div class="tile\(card.stale ? " stale" : "")"><div class="name"><i class="c\(index)"></i>\(escape(card.name))</div>\
-                <div class="value">\(value)</div><div class="detail">\(escape(detail + last))</div></div>
+                <div class="value">\(value)</div><div class="detail">\(escape(detail + last))</div>\(trend(card, now: data.now))</div>
                 """
         }
         return """
@@ -212,14 +212,37 @@ public enum WebSite {
             <link rel="stylesheet" href="/widget.css"><link rel="stylesheet" href="/widget-colors.css"></head>
             <body><main>
             \(tiles.joined(separator: "\n"))
-            </main><p>As of \(clock(data.now))</p></body></html>
+            </main><p>As of \(clock(data.now)) · lines show 24 h</p></body></html>
             """
+    }
+
+    /// The last 24 hours as an SVG line, broken where readings are missing.
+    private static func trend(_ card: WebCard, now: Int) -> String {
+        let values = card.spark.map { $0[1] }
+        guard let lowest = values.min(), let highest = values.max() else { return "" }
+        // A minimum span, so a steady reading doesn't look like a mountain range.
+        let span = max(highest - lowest, card.kind == "air" ? 5 : 1), middle = (highest + lowest) / 2
+        var path = "", last: Double?
+        for point in card.spark {
+            let x = (point[0] - Double(now - 1440)) / 1440 * 300, y = 20 - (point[1] - middle) / span * 34
+            let start = last.map { point[0] - $0 > 30 } ?? true
+            path += String(format: "%@%.1f %.1f", start ? "M" : "L", x, y) + (start ? "h0.1" : "")
+            last = point[0]
+        }
+        return """
+            <svg viewBox="0 0 300 40" preserveAspectRatio="none"><path d="\(path)" fill="none" stroke="\(safeColor(card.color))" \
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+            """
+    }
+
+    /// The colour if it's a plain `#rrggbb`, else grey.
+    private static func safeColor(_ color: String) -> String {
+        color.count == 7 && color.hasPrefix("#") && color.dropFirst().allSatisfy(\.isHexDigit) ? color : "#888888"
     }
 
     static func widgetColors(_ data: WebData) -> String {
         data.cards.enumerated().map { index, card in
-            let hex = card.color.count == 7 && card.color.hasPrefix("#") && card.color.dropFirst().allSatisfy(\.isHexDigit)
-            return ".c\(index){background:\(hex ? card.color : "#888888")}"
+            ".c\(index){background:\(safeColor(card.color))}"
         }.joined(separator: "\n")
     }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 — 2026-12-22
+
+- The `/widget` view now draws each sensor's and the purifier's last 24 hours as a small trend line in its tile.
+
 ## 0.7.1 — 2026-12-22
 
 - **Compact view for a phone widget**: the web page's new `/widget` address shows just the big numbers for each sensor and the purifier, with the time they're from. Add it to an Android "website widget" app for a home screen widget. The full page links to it.
