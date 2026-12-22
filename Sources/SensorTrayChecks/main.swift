@@ -743,6 +743,75 @@ do {
     check(WidgetFeed.message(rows: "not json", fits: [:]) == nil, "bad rows give no message")
 }
 
+// MARK: - Web page
+
+do {
+    func request(_ text: String) -> WebRequest? { WebRequest.parse(Data(text.utf8)) }
+    let r = request("GET /api/history?range=7D&metric=hum HTTP/1.1\r\nHost: 10.0.0.5:8787\r\n\r\n")
+    check(r?.method == "GET" && r?.path == "/api/history", "web request line")
+    check(r?.query["range"] == "7D" && r?.query["metric"] == "hum", "web query")
+    check(r?.host == "10.0.0.5:8787", "web host header")
+    check(request("GET / HTTP/1.1\r\nHost: x") == nil, "incomplete request waits for more")
+
+    for host in ["10.0.0.5:8787", "localhost:8787", "[fe80::1]:8787", "my-mac.local", "my-mac.lan:8787", "my-mac"] {
+        check(WebRequest.isLocalHost(host), "local host accepted: \(host)")
+    }
+    for host in ["evil.example.com", "10.0.0.5.evil.com:8787", "", "a.local.evil.com"] {
+        check(!WebRequest.isLocalHost(host), "foreign host refused: \(host)")
+    }
+
+    let path = NSTemporaryDirectory() + "web-\(UUID().uuidString).sqlite"
+    defer { removeDatabase(path) }
+    let store = try! Store(path: path)
+    let room = UUID(), air = UUID()
+    store.save(SensorConfig(id: room, name: "Room", model: .h5075, isMain: true, sort: 0))
+    store.save(SensorConfig(id: air, name: "Purifier", model: .philipsAir, isMain: false, sort: 1))
+    let now = 29_000_000
+    for i in 0..<60 { store.insertLive(room, minute: now - i, reading: Reading(tempC: 20, humidity: 50, battery: nil)) }
+    store.insertAir(air, minute: now - 1, pm25: 7, allergenIndex: 2)
+    store.addEvent(minute: now - 30, label: "Window")
+
+    let card = WebCard(id: room.uuidString, name: "Room", color: "#FF0000", kind: "climate")
+    let purifier = WebCard(id: air.uuidString, name: "Purifier", color: "#00FF00", kind: "air")
+    let data = WebData(store: store, cards: [card, purifier], fits: [:], now: now, utcOffset: 0, icon: { _ in Data([1, 2]) })
+    func get(_ target: String, host: String = "10.0.0.5:8787", method: String = "GET") -> WebResponse {
+        WebSite.respond(request("\(method) \(target) HTTP/1.1\r\nHost: \(host)\r\n\r\n")!, data: { data })
+    }
+    func json(_ response: WebResponse) -> [String: Any] {
+        ((try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any]) ?? [:]
+    }
+
+    check(get("/").status == 200 && get("/").type.hasPrefix("text/html"), "page served")
+    for target in ["/app.js", "/style.css", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"] {
+        check(get(target).status == 200 && !get(target).body.isEmpty, "asset \(target)")
+    }
+    check(get("/../etc/passwd").status == 404, "unknown path")
+    check(get("/", method: "POST").status == 405, "writes refused")
+    check(get("/api/now", host: "evil.example.com").status == 403, "rebinding refused")
+
+    let current = json(get("/api/now"))
+    let first = (current["sensors"] as? [[String: Any]])?.first
+    check(first?["name"] as? String == "Room", "now lists the sensor")
+    check((first?["spark"] as? [[Any]])?.isEmpty == false, "now has a sparkline")
+    check(near(first?["low"] as? Double, 20) && near(first?["high"] as? Double, 20), "now has the 24 h range")
+
+    let history = json(get("/api/history?range=6H&metric=temp"))
+    let series = history["series"] as? [[String: Any]]
+    check(series?.count == 1 && series?.first?["id"] as? String == room.uuidString, "temperature charts thermometers only")
+    check((series?.first?["points"] as? [[Any]])?.count == 60, "a point per minute in 6H")
+    check((history["events"] as? [[String: Any]])?.first?["label"] as? String == "Window", "markers included")
+    check(((history["focus"] as? [String: Any])?["changes"] as? [[String: Any]])?.count == 1, "change since the marker")
+    let pm = json(get("/api/history?range=6H&metric=pm25"))["series"] as? [[String: Any]]
+    check(pm?.count == 1 && pm?.first?["id"] as? String == air.uuidString, "PM2.5 charts purifiers only")
+    check(get("/api/history?range=nonsense&metric=x&end=zzz").status == 200, "bad parameters fall back to defaults")
+
+    let fit = CalibrationFit(temperature: LinearCorrection(offset: -1), humidity: LinearCorrection(offset: 0), pairs: 10,
+                             temperatureError: 0, humidityError: 0)
+    let corrected = WebData(store: store, cards: [card], fits: [room: fit], now: now, utcOffset: 0, icon: { _ in nil })
+    let shown = json(WebSite.respond(request("GET /api/now HTTP/1.1\r\nHost: localhost\r\n\r\n")!, data: { corrected }))
+    check(near((shown["sensors"] as? [[String: Any]])?.first?["low"] as? Double, 19), "web applies calibration")
+}
+
 // MARK: - CSV
 
 do {

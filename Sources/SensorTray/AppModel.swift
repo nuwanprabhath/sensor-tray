@@ -59,6 +59,7 @@ final class AppModel: ObservableObject {
     let charts: ChartModel
     private let ble = BLECentral()
     let widget = WidgetSender()
+    let web = WebServer()
     private lazy var downloader = HistoryDownloader(ble: ble)
     private var lastStoredMinute: [UUID: Int] = [:]
     private var syncTimer: Timer?
@@ -109,6 +110,8 @@ final class AppModel: ObservableObject {
         guard autoSync else { return }
         widget.provider = { [weak self] in self?.widgetMessage() }
         widget.start()
+        web.provider = { [weak self] in self?.webData() }
+        web.start()
         startPurifiers()
         scanTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.scanTick() }

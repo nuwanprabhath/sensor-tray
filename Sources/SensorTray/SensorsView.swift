@@ -98,6 +98,8 @@ struct SensorsView: View {
 
             WidgetSection(widget: model.widget)
 
+            WebSection(web: model.web)
+
             HStack {
                 Toggle("Launch at login", isOn: $launchAtLogin.value)
                     .onChange(of: launchAtLogin.value) { _, enabled in

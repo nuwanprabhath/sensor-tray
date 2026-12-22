@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 — 2026-12-22
+
+- **Web page on your home network**: switch on **Sensors → Web page on home network** and anyone on the same network can open the address it shows. The page has a card per sensor and purifier and the history charts with markers, uses the same calibration as the popover, and refreshes every 30 seconds. On Android, **Add to Home screen** in Chrome gives it an icon.
+- Off by default and view-only. It has no password, only accepts connections from the local network, and works only while the Mac is awake.
+
 ## 0.6.3 — 2026-12-21
 
 - **Fixed: Reconnect did nothing for a sensor macOS was still connected to.** A thermometer stops advertising while connected, and the leftover connection wasn't visible to the check added in 0.5.2, so the app only rescanned and reported the sensor as out of range. **Reconnect** now connects to every thermometer it can't hear and reads it directly.
