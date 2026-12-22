@@ -23,8 +23,8 @@ forward; markers and the change since the newest one). Calibration follows the a
 ## Routes
 
 `/`, `/app.js`, `/style.css`, `/manifest.webmanifest`, `/icon-192.png`, `/icon-512.png`,
-`/api/now`, `/api/history?range=&metric=&end=`, and `/widget` (a script-free compact view for Android
-"website widget" apps, with `/widget.css` and `/widget-colors.css`).
+`/api/now`, `/api/history?range=&metric=&end=`, and `/widget?size=small|strip|wide|large|max` (one script-free SVG per
+home screen size, for Android "website widget" apps; `/widget` lists them; `/widget.css`).
 
 ## Code
 

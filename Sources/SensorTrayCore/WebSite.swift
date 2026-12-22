@@ -157,9 +157,7 @@ public enum WebSite {
         case "/": return asset("text/html", WebAssets.html)
         case "/app.js": return asset("text/javascript", WebAssets.script)
         case "/style.css": return asset("text/css", WebAssets.style)
-        case "/widget": return asset("text/html", widgetPage(data()))
-        // The page allows no inline styles, so the dots' colours are a stylesheet.
-        case "/widget-colors.css": return asset("text/css", widgetColors(data()))
+        case "/widget": return asset("text/html", widgetPage(data(), size: request.query["size"], host: request.host))
         case "/widget.css": return asset("text/css", WebAssets.widgetStyle)
         case "/manifest.webmanifest": return asset("application/manifest+json", WebAssets.manifest)
         case "/icon-192.png", "/icon-512.png":
@@ -179,71 +177,17 @@ public enum WebSite {
 
     // MARK: Widget page
 
-    /// Big numbers only, for "website widget" apps on a phone. They capture
-    /// the page as a picture, so it's complete as sent, with no script.
-    static func widgetPage(_ data: WebData) -> String {
-        func escape(_ text: String) -> String {
-            [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ("\"", "&quot;"), ("'", "&#39;")]
-                .reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
-        }
+    /// `/widget?size=…` is one home screen size; without a size, all of them.
+    private static func widgetPage(_ data: WebData, size: String?, host: String) -> String {
         func clock(_ minute: Int) -> String {
             let local = ((minute + data.utcOffset) % 1440 + 1440) % 1440
             return String(format: "%02d:%02d", local / 60, local % 60)
         }
-        let tiles = now(data).sensors.enumerated().map { index, card -> String in
-            let value: String, detail: String
-            if card.kind == "air" {
-                value = card.pm25.map(String.init) ?? "--"
-                detail = "PM2.5" + (card.level.map { " · " + $0 } ?? "")
-            } else {
-                value = card.temp.map { String(format: "%.1f°", $0) } ?? "--"
-                detail = card.humidity.map { "\(Int($0.rounded()))%" } ?? "--"
-            }
-            let last = card.stale ? card.at.map { " · Last " + clock($0 / 60) } ?? " · No signal" : ""
-            return """
-                <div class="tile\(card.stale ? " stale" : "")"><div class="name"><i class="c\(index)"></i>\(escape(card.name))</div>\
-                <div class="value">\(value)</div><div class="detail">\(escape(detail + last))</div>\(trend(card, now: data.now))</div>
-                """
+        let cards = now(data).sensors
+        guard let size = size.flatMap(WidgetPage.Size.init(rawValue:)) else {
+            return WidgetPage.chooser(host: host, cards: cards, time: clock(data.now), clock: clock)
         }
-        return """
-            <!doctype html>
-            <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <meta http-equiv="refresh" content="60"><title>Sensors</title>
-            <link rel="stylesheet" href="/widget.css"><link rel="stylesheet" href="/widget-colors.css"></head>
-            <body><main>
-            \(tiles.joined(separator: "\n"))
-            </main><p>As of \(clock(data.now)) · lines show 24 h</p></body></html>
-            """
-    }
-
-    /// The last 24 hours as an SVG line, broken where readings are missing.
-    private static func trend(_ card: WebCard, now: Int) -> String {
-        let values = card.spark.map { $0[1] }
-        guard let lowest = values.min(), let highest = values.max() else { return "" }
-        // A minimum span, so a steady reading doesn't look like a mountain range.
-        let span = max(highest - lowest, card.kind == "air" ? 5 : 1), middle = (highest + lowest) / 2
-        var path = "", last: Double?
-        for point in card.spark {
-            let x = (point[0] - Double(now - 1440)) / 1440 * 300, y = 20 - (point[1] - middle) / span * 34
-            let start = last.map { point[0] - $0 > 30 } ?? true
-            path += String(format: "%@%.1f %.1f", start ? "M" : "L", x, y) + (start ? "h0.1" : "")
-            last = point[0]
-        }
-        return """
-            <svg viewBox="0 0 300 40" preserveAspectRatio="none"><path d="\(path)" fill="none" stroke="\(safeColor(card.color))" \
-            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
-            """
-    }
-
-    /// The colour if it's a plain `#rrggbb`, else grey.
-    private static func safeColor(_ color: String) -> String {
-        color.count == 7 && color.hasPrefix("#") && color.dropFirst().allSatisfy(\.isHexDigit) ? color : "#888888"
-    }
-
-    static func widgetColors(_ data: WebData) -> String {
-        data.cards.enumerated().map { index, card in
-            ".c\(index){background:\(safeColor(card.color))}"
-        }.joined(separator: "\n")
+        return WidgetPage.page(size, cards: cards, time: clock(data.now), clock: clock)
     }
 
     // MARK: Data

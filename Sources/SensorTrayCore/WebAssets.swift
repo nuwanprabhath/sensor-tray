@@ -39,7 +39,7 @@ enum WebAssets {
         <p id="focus"></p>
       </section>
       <footer id="updated"></footer>
-      <footer><a href="/widget">Compact view for a phone widget</a></footer>
+      <footer><a href="/widget">Phone widget sizes</a></footer>
     </main>
     <script src="/app.js"></script>
     </body>
@@ -84,17 +84,19 @@ enum WebAssets {
     static let widgetStyle = #"""
     :root { color-scheme: light dark; --bg:#fff; --tile:#f1f2f4; --text:#17181a; --dim:#6d7078; }
     @media (prefers-color-scheme: dark) { :root { --bg:#111214; --tile:#1d1f23; --text:#f1f2f4; --dim:#9a9da6; } }
-    * { box-sizing:border-box; margin:0; padding:0; }
-    body { background:var(--bg); color:var(--text); font:15px/1.3 system-ui, -apple-system, Roboto, sans-serif; padding:8px; }
-    main { display:grid; grid-template-columns:1fr 1fr; gap:8px; max-width:420px; margin:0 auto; }
-    .tile { background:var(--tile); border-radius:14px; padding:10px 12px; min-width:0; }
-    .name { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
-    .value { font-size:38px; font-weight:500; line-height:1.15; font-variant-numeric:tabular-nums; }
-    .detail, p { color:var(--dim); font-size:13px; }
-    .stale .value { opacity:.45; }
-    svg { display:block; width:100%; height:36px; margin-top:6px; }
-    p { text-align:center; margin-top:8px; }
+    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, -apple-system, Roboto, sans-serif; }
+    main { max-width:480px; margin:0 auto; }
+    svg { display:block; width:100%; height:auto; }
+    .tile { fill:var(--tile); }
+    text { fill:var(--text); font-variant-numeric:tabular-nums; }
+    text.name { font-weight:600; }
+    text.dim { fill:var(--dim); }
+    text.old { fill:var(--dim); opacity:.6; }
+    .choose { padding:12px; }
+    .choose h2 { font-size:16px; margin:20px 0 0; }
+    .choose p { margin:2px 0 6px; color:var(--dim); font-size:13px; overflow-wrap:anywhere; }
+    .choose a { display:block; }
+    .choose svg.small { max-width:240px; }
     """#
 
     static let script = #"""

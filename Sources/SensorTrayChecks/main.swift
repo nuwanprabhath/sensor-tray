@@ -823,17 +823,26 @@ do {
     var air = WebCard(id: UUID().uuidString, name: "Purifier", color: "#00FF00", kind: "air")
     air.pm25 = 7; air.level = "Good"; air.at = 29_000_000 * 60
     let data = WebData(store: store, cards: [room, old, air], fits: [:], now: 29_000_000, utcOffset: 600, icon: { _ in nil })
-    func get(_ path: String) -> WebResponse {
-        WebSite.respond(WebRequest.parse(Data("GET \(path) HTTP/1.1\r\nHost: localhost\r\n\r\n".utf8))!, data: { data })
+    func body(_ path: String, _ data: WebData) -> String {
+        String(decoding: WebSite.respond(WebRequest.parse(Data("GET \(path) HTTP/1.1\r\nHost: 10.0.0.5:8787\r\n\r\n".utf8))!,
+                                         data: { data }).body, as: UTF8.self)
     }
-    let page = String(decoding: get("/widget").body, as: UTF8.self)
-    check(get("/widget").status == 200 && get("/widget.css").status == 200, "widget page served")
-    check(page.contains("21.2°") || page.contains("21.3°"), "widget shows the temperature")
-    check(page.contains("49%") && page.contains(">7<") && page.contains("Good"), "widget shows humidity and PM2.5")
-    check(page.contains("Kid&#39;s &lt;room&gt;") && !page.contains("<room>"), "names are escaped")
-    check(!page.contains("red;}"), "only a #rrggbb colour is used")
-    check(!page.contains("<script"), "widget page needs no script")
-    check(!page.contains("<svg"), "no trend line without stored readings")
+    let chooser = body("/widget", data)
+    let shapes = ["small": "0 0 360 360", "strip": "0 0 400 100", "wide": "0 0 400 200", "large": "0 0 400 300", "max": "0 0 400 400"]
+    for (size, box) in shapes.sorted(by: { $0.key < $1.key }) {
+        let page = body("/widget?size=\(size)", data)
+        check(page.components(separatedBy: "<svg").count == 2 && page.contains("viewBox=\"\(box)\""), "widget \(size) has its shape")
+        check(page.contains("21.2°") || page.contains("21.3°"), "widget \(size) shows the temperature")
+        check(page.contains(">7</text>") && page.components(separatedBy: "class=\"tile\"").count == 4, "widget \(size) shows every sensor")
+        check(page.contains("As of 07:20") && page.contains("Last 06:15"), "widget \(size) has local times")
+        check(page.contains("class=\"old\"") && !page.contains("<script") && !page.contains("style=") && !page.contains("red;}")
+              && !page.contains("<room>"), "widget \(size) is safe and marks old readings")
+        check(chooser.contains("http://10.0.0.5:8787/widget?size=\(size)"), "chooser lists \(size)")
+    }
+    check(body("/widget?size=max", data).contains("Kid&#39;s &lt;room&gt;"), "names are escaped")
+    check(body("/widget?size=nonsense", data).contains("size=strip"), "unknown size shows the choices")
+    check(!body("/widget?size=large", data).contains("<path"), "no trend line without stored readings")
+
     let trendID = UUID()
     store.save(SensorConfig(id: trendID, name: "Trend", model: .h5075, isMain: true, sort: 0))
     for m in [600, 590, 580, 20, 10] {
@@ -841,14 +850,11 @@ do {
     }
     let trendData = WebData(store: store, cards: [WebCard(id: trendID.uuidString, name: "Trend", color: "#123456", kind: "climate")],
                             fits: [:], now: 29_000_000, utcOffset: 0, icon: { _ in nil })
-    let trend = String(decoding: WebSite.respond(WebRequest.parse(Data("GET /widget HTTP/1.1\r\nHost: localhost\r\n\r\n".utf8))!,
-                                                 data: { trendData }).body, as: UTF8.self)
-    check(trend.contains("<svg") && trend.contains("stroke=\"#123456\""), "widget tile has a trend line in the sensor's colour")
-    check(trend.components(separatedBy: "d=\"").last?.components(separatedBy: "\"").first?.filter { $0 == "M" }.count == 2,
+    let trend = body("/widget?size=large", trendData)
+    check(trend.contains("<path") && trend.contains("stroke=\"#123456\""), "widget has a trend line in the sensor's colour")
+    check(trend.components(separatedBy: "<path d=\"").last?.components(separatedBy: "\"").first?.filter { $0 == "M" }.count == 2,
           "the trend line breaks over a gap")
-    check(!trend.contains("style="), "no inline styles, which the page's policy would block")
-    check(page.contains("class=\"tile stale\"") && page.contains("Last 06:15"), "a stale reading is marked with its local time")
-    check(page.contains("As of 07:20"), "page says when it was made, in local time")
+    check(trend.contains("24 h "), "large shows the 24 h range")
 }
 
 // MARK: - CSV

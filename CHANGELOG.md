@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3 — 2026-12-22
+
+- **A layout for each home screen widget size**: `/widget?size=small`, `strip`, `wide`, `large` or `max` is drawn in that shape (2×2, 4×1, 4×2, 4×3, 4×4), with more shown as the size grows. `/widget` now lists all five with their addresses.
+
 ## 0.7.2 — 2026-12-22
 
 - The `/widget` view now draws each sensor's and the purifier's last 24 hours as a small trend line in its tile.
