@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4 — 2026-12-22
+
+- README: how to turn on the web page and add the Android home screen widget, step by step.
+
 ## 0.7.3 — 2026-12-22
 
 - **A layout for each home screen widget size**: `/widget?size=small`, `strip`, `wide`, `large` or `max` is drawn in that shape (2×2, 4×1, 4×2, 4×3, 4×4), with more shown as the size grows. `/widget` now lists all five with their addresses.

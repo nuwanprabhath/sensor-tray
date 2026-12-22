@@ -27,7 +27,7 @@ You can add as many sensors of these models as you like and name them.
 - **Calibration**: different brands disagree, often by several percent humidity. Put two thermometers side by side for a few hours, then in **Sensors → Calibrate sensors…** choose the one to correct, the one it should match, and when they were together. A live preview shows the measured difference and the fitted correction before you save. Corrections apply everywhere (cards, menu bar, comparisons, charts, markers, plus extra CSV columns), and a **Calibrated** switch in the popover shows the raw readings instead. Each calibrated card also has its own mini switch next to the name, to compare one sensor raw and corrected. Stored readings are never changed.
 - **History backfill**: on launch, on wake, every 6 hours and on demand, the app connects briefly to each sensor and downloads only the stretch of its onboard memory that's missing locally, then disconnects so the phone apps keep working. If a sensor doesn't connect (weak signal), it retries 10 minutes later.
 - **Air purifiers**: Philips Air+ purifiers are read locally over Wi-Fi, without the Philips cloud or your Philips account. A card shows PM2.5 with an air-quality level (Good / Fair / Poor / Very poor), the allergen index, the mode, and filter warnings ("Replace the filter"), and the chart gets a PM2.5 view. It's read-only; Sensor Tray never changes the purifier's settings.
-- **Web page for the household**: off by default. Switch it on in the Sensors window and anyone on the same Wi-Fi can open the address it shows (port 8787) to see the current readings, purifier and history charts. View only, no password, and only while the Mac is awake. On Android, open it in Chrome and choose **Add to Home screen**. It is plain HTTP, so it opens as a browser shortcut rather than a full installed app. For Android apps that show a web page as a home screen widget, `/widget` lists a layout for each widget size (`/widget?size=small`, `strip`, `wide`, `large`, `max`).
+- **Web page for the household**: off by default. Switch it on in the Sensors window and anyone on the same Wi-Fi can open the address it shows (port 8787) to see the current readings, purifier and history charts. View only, no password, and only while the Mac is awake. On Android, open it in Chrome and choose **Add to Home screen**. It is plain HTTP, so it opens as a browser shortcut rather than a full installed app. It also has a layout for each Android widget size; see [Web page and Android widget](#web-page-and-android-widget).
 - **Sensors window**: add nearby sensors (with signal bars, so you can tell which is which), rename, pick each sensor's color (click its dot), reorder, choose the menu bar sensor and the outdoor one, export history as CSV, and remove. It also opens the Calibration window. It also has a launch-at-login toggle.
 - Live data is read passively from Bluetooth advertisements, so no pairing is needed. Everything stays on this Mac in `~/Library/Application Support/SensorTray/sensortray.sqlite`, at about 8 MB per sensor per year.
 
@@ -69,6 +69,43 @@ The window reports how much of a difference is left after correcting (RMS). For 
 An optional feed for an iPhone widget that shows your rooms. Turn on **iPhone widget** in the Sensors window and give it an address (paste the one your widget uses, or press **New** and give the new one to the widget). While the Mac is awake, Sensor Tray posts the latest readings every 10 minutes by default (choose 30 seconds, 1, 5, 10 or 15 minutes with **Send every**), and right away whenever you tap refresh on the widget, with calibration applied, to that address on [ntfy.sh](https://ntfy.sh), a free public relay.
 
 It is off by default. There is no login: anyone who knows the address can read the messages, so keep it private and long. A message holds sensor names, colours, temperature, humidity and PM2.5, at most 4,000 bytes, and ntfy.sh drops it after about 12 hours. The address is kept in this Mac's preferences only. `SensorTray --widget-message` prints what would be sent, and sends nothing.
+
+## Web page and Android widget
+
+Everyone at home can see the readings on their own phone or computer, with no account. It's off by default, view-only, and works while the Mac is awake and the phone is on the same network. There is no password, so anyone on that network can see sensor names and readings.
+
+### Turn it on (on the Mac)
+
+1. Open the **Sensors** window and switch on **Web page on home network**.
+2. Note the address it shows, such as `http://<mac-address>:8787`. Use the numeric one on Android phones, which don't always resolve `.local` names.
+3. If macOS asks whether to allow incoming connections, allow it.
+4. In your router, give the Mac a fixed (reserved) IP address, so the address doesn't change.
+
+To just look at the readings, open that address in any browser. In Chrome on Android, **⋮ → Add to Home screen** gives it an icon.
+
+### Add a home screen widget (Android)
+
+This uses [AnyWidget: Live Website Widget](https://play.google.com/store/apps/details?id=com.webwidget.app), a third-party app that shows part of a web page as a widget. It's free with ads.
+
+1. Connect the phone to your home Wi-Fi.
+2. In the phone's browser, open `http://<mac-address>:8787/widget`. It previews every size with its address.
+3. Install **AnyWidget** from Google Play.
+4. In AnyWidget, paste the address for the size you want, including `?size=…`:
+
+   | Widget size | Address ends with | Shows |
+   |---|---|---|
+   | Small 2×2 | `/widget?size=small` | A list with temperature, humidity and trend |
+   | Strip 4×1 | `/widget?size=strip` | The same, in columns |
+   | Wide 4×2 | `/widget?size=wide` | Tiles with larger trend lines |
+   | Large 4×3 | `/widget?size=large` | Adds the 24-hour low and high |
+   | Max 4×4 | `/widget?size=max` | Adds indoor against outdoor, battery and allergens |
+
+5. Choose the **same size** in AnyWidget and tap **Add to home screen**.
+6. When asked to frame the page, fit the tiles and the "As of" line inside the frame.
+
+The widget is a picture of the page, so check the "As of" time. In AnyWidget's free plan it refreshes every 30 minutes at the quickest, or when you tap refresh. Away from home it can't refresh.
+
+On iPhone, the web page works in Safari (**Share → Add to Home Screen**); for a widget, see the next section.
 
 ## Download & install
 
