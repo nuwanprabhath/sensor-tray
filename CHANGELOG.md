@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 — 2026-12-22
+
+- **Compact view for a phone widget**: the web page's new `/widget` address shows just the big numbers for each sensor and the purifier, with the time they're from. Add it to an Android "website widget" app for a home screen widget. The full page links to it.
+
 ## 0.7.0 — 2026-12-22
 
 - **Web page on your home network**: switch on **Sensors → Web page on home network** and anyone on the same network can open the address it shows. The page has a card per sensor and purifier and the history charts with markers, uses the same calibration as the popover, and refreshes every 30 seconds. On Android, **Add to Home screen** in Chrome gives it an icon.

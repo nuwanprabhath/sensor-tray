@@ -812,6 +812,31 @@ do {
     check(near((shown["sensors"] as? [[String: Any]])?.first?["low"] as? Double, 19), "web applies calibration")
 }
 
+do {
+    let path = NSTemporaryDirectory() + "widgetpage-\(UUID().uuidString).sqlite"
+    defer { removeDatabase(path) }
+    let store = try! Store(path: path)
+    var room = WebCard(id: UUID().uuidString, name: "Kid's <room>", color: "#FF0000", kind: "climate")
+    room.temp = 21.25; room.humidity = 48.6; room.at = 29_000_000 * 60
+    var old = WebCard(id: UUID().uuidString, name: "Shed", color: "red;}", kind: "climate")
+    old.temp = 9; old.humidity = 70; old.stale = true; old.at = (29_000_000 - 65) * 60
+    var air = WebCard(id: UUID().uuidString, name: "Purifier", color: "#00FF00", kind: "air")
+    air.pm25 = 7; air.level = "Good"; air.at = 29_000_000 * 60
+    let data = WebData(store: store, cards: [room, old, air], fits: [:], now: 29_000_000, utcOffset: 600, icon: { _ in nil })
+    func get(_ path: String) -> WebResponse {
+        WebSite.respond(WebRequest.parse(Data("GET \(path) HTTP/1.1\r\nHost: localhost\r\n\r\n".utf8))!, data: { data })
+    }
+    let page = String(decoding: get("/widget").body, as: UTF8.self)
+    check(get("/widget").status == 200 && get("/widget.css").status == 200, "widget page served")
+    check(page.contains("21.2°") || page.contains("21.3°"), "widget shows the temperature")
+    check(page.contains("49%") && page.contains(">7<") && page.contains("Good"), "widget shows humidity and PM2.5")
+    check(page.contains("Kid&#39;s &lt;room&gt;") && !page.contains("<room>"), "names are escaped")
+    check(!page.contains("red;}"), "only a #rrggbb colour is used")
+    check(!page.contains("<script"), "widget page needs no script")
+    check(page.contains("class=\"tile stale\"") && page.contains("Last 06:15"), "a stale reading is marked with its local time")
+    check(page.contains("As of 07:20"), "page says when it was made, in local time")
+}
+
 // MARK: - CSV
 
 do {

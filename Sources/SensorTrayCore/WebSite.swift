@@ -157,6 +157,10 @@ public enum WebSite {
         case "/": return asset("text/html", WebAssets.html)
         case "/app.js": return asset("text/javascript", WebAssets.script)
         case "/style.css": return asset("text/css", WebAssets.style)
+        case "/widget": return asset("text/html", widgetPage(data()))
+        // The page allows no inline styles, so the dots' colours are a stylesheet.
+        case "/widget-colors.css": return asset("text/css", widgetColors(data()))
+        case "/widget.css": return asset("text/css", WebAssets.widgetStyle)
         case "/manifest.webmanifest": return asset("application/manifest+json", WebAssets.manifest)
         case "/icon-192.png", "/icon-512.png":
             guard let png = data().icon(request.path == "/icon-192.png" ? 192 : 512) else { break }
@@ -171,6 +175,52 @@ public enum WebSite {
     private static func json<T: Encodable>(_ value: T) -> WebResponse {
         let body = (try? JSONEncoder().encode(value)) ?? Data("{}".utf8)
         return WebResponse(status: 200, type: "application/json; charset=utf-8", body: body)
+    }
+
+    // MARK: Widget page
+
+    /// Big numbers only, for "website widget" apps on a phone. They capture
+    /// the page as a picture, so it's complete as sent, with no script.
+    static func widgetPage(_ data: WebData) -> String {
+        func escape(_ text: String) -> String {
+            [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ("\"", "&quot;"), ("'", "&#39;")]
+                .reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+        }
+        func clock(_ minute: Int) -> String {
+            let local = ((minute + data.utcOffset) % 1440 + 1440) % 1440
+            return String(format: "%02d:%02d", local / 60, local % 60)
+        }
+        let tiles = data.cards.enumerated().map { index, card -> String in
+            let value: String, detail: String
+            if card.kind == "air" {
+                value = card.pm25.map(String.init) ?? "--"
+                detail = "PM2.5" + (card.level.map { " · " + $0 } ?? "")
+            } else {
+                value = card.temp.map { String(format: "%.1f°", $0) } ?? "--"
+                detail = card.humidity.map { "\(Int($0.rounded()))%" } ?? "--"
+            }
+            let last = card.stale ? card.at.map { " · Last " + clock($0 / 60) } ?? " · No signal" : ""
+            return """
+                <div class="tile\(card.stale ? " stale" : "")"><div class="name"><i class="c\(index)"></i>\(escape(card.name))</div>\
+                <div class="value">\(value)</div><div class="detail">\(escape(detail + last))</div></div>
+                """
+        }
+        return """
+            <!doctype html>
+            <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta http-equiv="refresh" content="60"><title>Sensors</title>
+            <link rel="stylesheet" href="/widget.css"><link rel="stylesheet" href="/widget-colors.css"></head>
+            <body><main>
+            \(tiles.joined(separator: "\n"))
+            </main><p>As of \(clock(data.now))</p></body></html>
+            """
+    }
+
+    static func widgetColors(_ data: WebData) -> String {
+        data.cards.enumerated().map { index, card in
+            let hex = card.color.count == 7 && card.color.hasPrefix("#") && card.color.dropFirst().allSatisfy(\.isHexDigit)
+            return ".c\(index){background:\(hex ? card.color : "#888888")}"
+        }.joined(separator: "\n")
     }
 
     // MARK: Data

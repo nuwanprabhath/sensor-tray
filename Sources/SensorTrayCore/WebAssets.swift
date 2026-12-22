@@ -39,6 +39,7 @@ enum WebAssets {
         <p id="focus"></p>
       </section>
       <footer id="updated"></footer>
+      <footer><a href="/widget">Compact view for a phone widget</a></footer>
     </main>
     <script src="/app.js"></script>
     </body>
@@ -76,7 +77,23 @@ enum WebAssets {
     #legend { list-style:none; padding:0; margin:8px 0 0; display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; }
     #focus { font-size:13px; color:var(--dim); margin:8px 0 0; }
     #offline { background:var(--warn); color:#000; border-radius:10px; padding:8px 12px; }
+    footer a { color:inherit; }
     footer { color:var(--dim); font-size:12px; text-align:center; margin-top:12px; }
+    """#
+
+    static let widgetStyle = #"""
+    :root { color-scheme: light dark; --bg:#fff; --tile:#f1f2f4; --text:#17181a; --dim:#6d7078; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#111214; --tile:#1d1f23; --text:#f1f2f4; --dim:#9a9da6; } }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--text); font:15px/1.3 system-ui, -apple-system, Roboto, sans-serif; padding:8px; }
+    main { display:grid; grid-template-columns:1fr 1fr; gap:8px; max-width:420px; margin:0 auto; }
+    .tile { background:var(--tile); border-radius:14px; padding:10px 12px; min-width:0; }
+    .name { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+    .value { font-size:38px; font-weight:500; line-height:1.15; font-variant-numeric:tabular-nums; }
+    .detail, p { color:var(--dim); font-size:13px; }
+    .stale .value { opacity:.45; }
+    p { text-align:center; margin-top:8px; }
     """#
 
     static let script = #"""
