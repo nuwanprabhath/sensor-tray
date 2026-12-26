@@ -105,6 +105,21 @@ This uses [AnyWidget: Live Website Widget](https://play.google.com/store/apps/de
 
 The widget is a picture of the page, so check the "As of" time. In AnyWidget's free plan it refreshes every 30 minutes at the quickest, or when you tap refresh. Away from home it can't refresh.
 
+### Widgets away from home
+
+The widget above only refreshes on your home network. For one that also works on mobile data:
+
+1. On the Mac, open the **Sensors** window and switch on **Widgets away from home**.
+2. Click **Copy link** (or **QR code**) and send the link to the people in your household, for example by WhatsApp.
+3. On the phone, open the link. It previews the five sizes.
+4. Tap **Copy address** under your size, paste it into AnyWidget, choose the same size and add the widget.
+
+How your readings stay private: the Mac encrypts them before sending them to ntfy.sh, a public relay, and the page at `nuwanprabhath.github.io/sensor-tray/widget/` unlocks them in the phone's browser. The key is the part of the link after `#`, which browsers don't send to any server; it isn't in this repository. ntfy.sh sees only encrypted data, when it was sent and the network addresses involved.
+
+**The link is the key.** Anyone who has it can read your readings, and a widget app you paste it into can see it. If it gets out, click **New link…** and send the new one to your household.
+
+Readings are sent every 20 minutes by default (15 to 60) while the Mac is awake and online, so a widget can be that old plus its own refresh delay. ntfy.sh allows about 250 messages a day from one home connection, shared with the iPhone widget feed below; choose a longer interval if it reports the limit. It forgets messages after 12 hours, after which a phone shows the last reading it saw, dimmed.
+
 On iPhone, the web page works in Safari (**Share → Add to Home Screen**); for a widget, see the next section.
 
 ## Download & install

@@ -146,6 +146,9 @@ public struct WebData {
 public enum WebSite {
     public static let defaultPort: UInt16 = 8787
 
+    /// The cards with their 24-hour trend and range filled in.
+    public static func cards(_ data: WebData) -> [WebCard] { now(data).sensors }
+
     /// `data` is only asked for once a request is known to need it.
     public static func respond(_ request: WebRequest, data: () -> WebData) -> WebResponse {
         guard WebRequest.isLocalHost(request.host) else { return .text(403, "Open this page by the Mac's address or .local name.") }
@@ -192,12 +195,12 @@ public enum WebSite {
 
     // MARK: Data
 
-    private struct Now: Encodable {
+    struct Now: Encodable {
         let time: Int
         let sensors: [WebCard]
     }
 
-    private static func now(_ data: WebData) -> Now {
+    static func now(_ data: WebData) -> Now {
         let cards = data.cards.map { card -> WebCard in
             var card = card
             guard let id = UUID(uuidString: card.id) else { return card }

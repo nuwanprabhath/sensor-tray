@@ -75,12 +75,13 @@ struct WidgetSection: View {
     }
 }
 
-/// "Readings are stored on this Mac only", unless the widget feed is on.
+/// "Readings are stored on this Mac only", unless a feed sends them out.
 struct StorageNote: View {
     @ObservedObject var widget: WidgetSender
+    @ObservedObject var household: HouseholdSender
 
     var body: some View {
-        Text(widget.enabled ? "Stored on this Mac; the widget feed is on." : "Readings are stored on this Mac only.")
+        Text(widget.enabled || household.enabled ? "Stored on this Mac; a widget feed is on." : "Readings are stored on this Mac only.")
             .font(.caption)
             .foregroundStyle(.tertiary)
     }

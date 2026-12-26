@@ -12,6 +12,7 @@ import SensorTrayCore
 //   SensorTray --snapshot <png> [light|dark] [sensors|calibration] [--range 1Y] render the popover (or another window)
 //   SensorTray --calibrate <sensor> <reference> <start> [end] [settle]  fit a calibration (names; times as 2026-10-20T08:45)
 //   SensorTray --widget-message          print the message the iPhone widget feed would send (sends nothing)
+//   SensorTray --household-message <secret>  print the encrypted household widget message (sends nothing)
 //   SensorTray --generate-demo <db> [years]  synthetic multi-year database for UI/perf testing
 //   SENSORTRAY_DB=<db> SensorTray …          use another database (e.g. a demo or a copy of real data)
 let arguments = CommandLine.arguments
@@ -46,6 +47,13 @@ if arguments.contains("--scan") {
     MainActor.assumeIsolated { CLI.calibrate() }
 } else if arguments.contains("--widget-message") {
     MainActor.assumeIsolated { print(AppModel(autoSync: false).widgetMessage() ?? "(no readings)") }
+} else if arguments.contains("--household-message") {
+    // Prints only: nothing is sent.
+    MainActor.assumeIsolated {
+        let cards = AppModel(autoSync: false).widgetCards()
+        let secret = argument(after: "--household-message") ?? ""
+        print(HouseholdFeed.message(cards: cards, at: Int.nowMinute(), every: 20, secret: secret) ?? "(no readings or bad secret)")
+    }
 } else if arguments.contains("--dump") {
     try MainActor.assumeIsolated { try CLI.dump() }
 } else {

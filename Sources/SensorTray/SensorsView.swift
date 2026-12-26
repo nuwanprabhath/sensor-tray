@@ -100,13 +100,15 @@ struct SensorsView: View {
 
             WebSection(web: model.web)
 
+            HouseholdSection(household: model.household)
+
             HStack {
                 Toggle("Launch at login", isOn: $launchAtLogin.value)
                     .onChange(of: launchAtLogin.value) { _, enabled in
                         launchAtLogin.value = LoginItem.set(enabled)
                     }
                 Spacer()
-                StorageNote(widget: model.widget)
+                StorageNote(widget: model.widget, household: model.household)
             }
         }
         .padding(20)

@@ -31,3 +31,11 @@ home screen size, for Android "website widget" apps; `/widget` lists them; `/wid
 `SensorTrayCore/WebSite.swift` (parsing, routing, JSON; tested by `SensorTrayChecks`),
 `SensorTrayCore/WebAssets.swift` (page), `SensorTray/WebServer.swift` (listener),
 `SensorTray/WebSection.swift` (settings).
+
+## Away from home (0.8.0)
+
+A static page on GitHub Pages (`site/widget`, published by `scripts/publish-widget-page.sh`) draws the
+five widget sizes from a message the Mac sends through ntfy.sh. The message is raw-deflated JSON
+sealed with AES-256-GCM (`SensorTrayCore/HouseholdFeed.swift`). One secret, carried after `#` in the
+share link, gives both the topic and the key. Off by default. `WidgetPage.swift` (home) and
+`widget.js` (away) draw the same layouts, so change them together.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0 — 2026-12-26
+
+- **Widgets away from home**: switch on **Sensors → Widgets away from home** and send the household the link (**Copy link** or **QR code**). It opens a page that lists the five widget sizes, each with a **Copy address** button for a website widget app. The readings travel through ntfy.sh encrypted with a key that exists only in the link, so the public page and the relay can't read them. **New link…** cuts off the old one. Off by default; sends every 20 minutes (15 to 60).
+
 ## 0.7.4 — 2026-12-22
 
 - README: how to turn on the web page and add the Android home screen widget, step by step.

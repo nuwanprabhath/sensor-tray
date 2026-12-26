@@ -857,6 +857,41 @@ do {
     check(trend.contains("24 h "), "large shows the 24 h range")
 }
 
+// MARK: - Household feed
+
+do {
+    let secret = HouseholdFeed.randomSecret()
+    check(HouseholdFeed.isValidSecret(secret) && secret.count == 43 && secret != HouseholdFeed.randomSecret(), "household secret")
+    check(!HouseholdFeed.isValidSecret("short") && !HouseholdFeed.isValidSecret(String(repeating: "a", count: 42) + "/"), "bad secrets refused")
+    // Fixed values: the web page derives the same ones.
+    let fixed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ"
+    check(HouseholdFeed.topic(for: fixed) == "tray-s-2c851d70d6cee404c3efe75045b1322b", "topic \(HouseholdFeed.topic(for: fixed))")
+    check(HouseholdFeed.link(secret: fixed) == "https://nuwanprabhath.github.io/sensor-tray/widget/#" + fixed, "share link")
+
+    let cards = (0..<6).map { n -> WebCard in
+        var card = WebCard(id: UUID().uuidString, name: "Room number \(n)", color: "#FF0000", kind: n == 5 ? "air" : "climate")
+        card.temp = 21.26; card.humidity = 48.4; card.at = 29_000_000 * 60; card.battery = 50
+        if n == 5 { card.temp = nil; card.humidity = nil; card.pm25 = 7; card.level = "Good" }
+        card.spark = (0..<144).map { [Double(29_000_000 - 1440 + $0 * 10), 20 + sin(Double($0 + n * 7) / 9) * 4] }
+        return card
+    }
+    let message = HouseholdFeed.message(cards: cards, at: 29_000_000, every: 20, secret: fixed)
+    check((message?.utf8.count ?? 99_999) <= HouseholdFeed.maxBytes, "six sensors fit one ntfy message (\(message?.utf8.count ?? 0))")
+    let opened = message.flatMap { HouseholdFeed.open($0, secret: fixed) }
+        .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    let first = (opened?["s"] as? [[String: Any]])?.first
+    check(opened?["at"] as? Int == 29_000_000 && opened?["every"] as? Int == 20 && (opened?["s"] as? [Any])?.count == 6, "message opens")
+    check(first?["n"] as? String == "Room number 0" && first?["t"] as? Int == 213 && first?["h"] as? Int == 48, "values in tenths and percent")
+    check((first?["sp"] as? [Any])?.count == 96, "a slot per 15 minutes")
+    check(message.map { !$0.contains("Room") } == true, "names aren't readable in the message")
+    check(message.flatMap { HouseholdFeed.open($0, secret: secret) } == nil, "another secret can't open it")
+    var tampered = Array(message ?? "")
+    if tampered.count > 40 { tampered[30] = tampered[30] == "A" ? "B" : "A" }
+    check(HouseholdFeed.open(String(tampered), secret: fixed) == nil, "a changed message is refused")
+    check(HouseholdFeed.message(cards: [], at: 1, every: 20, secret: fixed) == nil, "nothing to send without sensors")
+    check(HouseholdFeed.message(cards: cards, at: 1, every: 20, secret: "short") == nil, "no message without a proper secret")
+}
+
 // MARK: - CSV
 
 do {

@@ -10,6 +10,9 @@ extension AppModel {
                        utcOffset: TimeZone.current.secondsFromGMT() / 60, icon: Self.iconPNG)
     }
 
+    /// The cards as the household's widgets show them.
+    func widgetCards() -> [WebCard] { WebSite.cards(webData()) }
+
     private func webCard(_ sensor: SensorConfig) -> WebCard {
         var card = WebCard(id: sensor.id.uuidString, name: sensor.name, color: color(for: sensor).hexString,
                            kind: sensor.model.isAirPurifier ? "air" : "climate")

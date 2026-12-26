@@ -60,6 +60,7 @@ final class AppModel: ObservableObject {
     private let ble = BLECentral()
     let widget = WidgetSender()
     let web = WebServer()
+    let household = HouseholdSender()
     private lazy var downloader = HistoryDownloader(ble: ble)
     private var lastStoredMinute: [UUID: Int] = [:]
     private var syncTimer: Timer?
@@ -112,6 +113,8 @@ final class AppModel: ObservableObject {
         widget.start()
         web.provider = { [weak self] in self?.webData() }
         web.start()
+        household.provider = { [weak self] in self?.widgetCards() ?? [] }
+        household.start()
         startPurifiers()
         scanTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.scanTick() }
