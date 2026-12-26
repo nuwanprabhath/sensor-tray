@@ -1,0 +1,6 @@
+body { margin:0; background:#111214; color:#f1f2f4; font:16px/1.4 system-ui, -apple-system, Roboto, sans-serif; }
+main { padding:12px; text-align:center; }
+h1 { font-size:14px; color:#9a9da6; margin:0; }
+p { margin:4px 0; }
+#value { font-size:56px; font-variant-numeric:tabular-nums; }
+#sent, #checked { color:#9a9da6; font-size:14px; }
